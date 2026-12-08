@@ -1,43 +1,29 @@
-# Copyright 2020 Google LLC
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#      http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-# [START cloudbuild_microservice_demo_cloudbuild]
-
-# This configuration file is used to build and deploy the app into a
-# GKE cluster using Google Cloud Build.
-#
-# PREREQUISITES:
-# - Cloud Build service account must have role: "Kubernetes Engine Developer"
-
-# USAGE:
-# GCP zone and GKE target cluster must be specified as substitutions
-# Example invocation:
-# `gcloud builds submit --config=cloudbuild.yaml --substitutions=_ZONE=us-central1-b,_CLUSTER=demo-app-staging .`
-
 steps:
-- id: 'Deploy application to cluster'
-  name: 'gcr.io/k8s-skaffold/skaffold:v2.16.1'
-  entrypoint: 'bash'
-  args:
-  - '-c'
-  - >
-    gcloud container clusters get-credentials --zone=$_ZONE $_CLUSTER;
-    skaffold run -f=skaffold.yaml --default-repo=gcr.io/$PROJECT_ID;
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'northamerica-northeast1-docker.pkg.dev/$PROJECT_ID/online-boutique/frontend:$BUILD_ID'
+      - './src/frontend'
 
-# Add more power, and more time, for heavy Skaffold build
-timeout: '3600s'
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - 'northamerica-northeast1-docker.pkg.dev/$PROJECT_ID/online-boutique/frontend:$BUILD_ID'
+
+  - name: 'gcr.io/cloud-builders/kubectl'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        set -e
+        gcloud container clusters get-credentials gke-devops-cluster --region northamerica-northeast1
+        sed 's|us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/frontend:v0.10.7|northamerica-northeast1-docker.pkg.dev/$PROJECT_ID/online-boutique/frontend:$BUILD_ID|' deployment.yaml > deploy.yaml
+        kubectl apply -f deploy.yaml
+        kubectl apply -f hpa.yaml
+        kubectl rollout status deployment/frontend --timeout=300s
+
+serviceAccount: 'projects/gke-devops-project-517119/serviceAccounts/cloud-build-sa@gke-devops-project-517119.iam.gserviceaccount.com'
+
 options:
-  machineType: 'N1_HIGHCPU_8'
-  
-# [END cloudbuild_microservice_demo_cloudbuild]
+  logging: CLOUD_LOGGING_ONLY
