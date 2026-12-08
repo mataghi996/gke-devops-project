@@ -1,3 +1,4 @@
+
 steps:
   - name: 'gcr.io/cloud-builders/docker'
     args:
@@ -21,6 +22,7 @@ steps:
         sed 's|us-central1-docker.pkg.dev/online-boutique-ci/microservices-demo/frontend:v0.10.7|northamerica-northeast1-docker.pkg.dev/$PROJECT_ID/online-boutique/frontend:$BUILD_ID|' deployment.yaml > deploy.yaml
         kubectl apply -f deploy.yaml
         kubectl apply -f hpa.yaml
+        kubectl apply -f networkpolicy.yaml
         kubectl rollout status deployment/frontend --timeout=300s
 
 serviceAccount: 'projects/gke-devops-project-517119/serviceAccounts/cloud-build-sa@gke-devops-project-517119.iam.gserviceaccount.com'
