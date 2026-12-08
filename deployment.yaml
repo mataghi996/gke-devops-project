@@ -342,6 +342,14 @@ spec:
       labels:
         app: emailservice
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          minDomains: 2
+          labelSelector:
+            matchLabels:
+              app: emailservice
       serviceAccountName: emailservice
       terminationGracePeriodSeconds: 5
       securityContext:
